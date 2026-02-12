@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>আল-কুরআন ডিজিটাল</title>
+    <link href="https://fonts.googleapis.com/css2?family=Amiri&family=Hind+Siliguri:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary: #00796b; --accent: #004d40; --bg: #f8faf9; }
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        body { font-family: 'Hind Siliguri', sans-serif; background: var(--bg); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+        
+        /* অ্যাপ বার */
+        header { background: var(--primary); color: white; padding: 15px; display: flex; align-items: center; box-shadow: 0 2px 10px rgba(0,0,0,0.1); z-index: 10; }
+        .back-btn { font-size: 24px; background: none; border: none; color: white; cursor: pointer; display: none; margin-right: 15px; }
+        header h1 { font-size: 20px; flex: 1; }
+
+        /* কন্টেন্ট এরিয়া */
+        #main-container { flex: 1; overflow-y: auto; padding: 12px; padding-bottom: 80px; }
+
+        /* সূরা লিস্ট কার্ড */
+        .surah-card { background: white; padding: 16px; margin-bottom: 10px; border-radius: 12px; display: flex; align-items: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05); cursor: pointer; border: 1px solid #eee; }
+        .surah-num { background: #e0f2f1; color: var(--primary); width: 35px; height: 35px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; margin-right: 15px; font-size: 14px; }
+        .surah-info { flex: 1; }
+        .surah-name-ar { font-family: 'Amiri', serif; font-size: 22px; color: var(--primary); }
+
+        /* আয়াত ভিউ */
+        .bismillah { text-align: center; font-family: 'Amiri', serif; font-size: 28px; margin: 20px 0; color: #333; padding: 10px; border-bottom: 1px double #ccc; }
+        .ayah-card { background: white; padding: 20px; margin-bottom: 15px; border-radius: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+        .ayah-ar { text-align: right; font-family: 'Amiri', serif; font-size: 28px; line-height: 2.2; color: #222; margin-bottom: 15px; direction: rtl; }
+        .ayah-bn { font-size: 16px; color: #444; line-height: 1.6; border-top: 1px solid #f0f0f0; padding-top: 10px; }
+        
+        /* অডিও প্লেয়ার */
+        audio { width: 100%; height: 35px; margin-top: 15px; }
+
+        /* ফ্লোটিং কন্ট্রোল */
+        .bottom-nav { position: fixed; bottom: 0; width: 100%; background: white; display: flex; justify-content: space-around; padding: 10px; box-shadow: 0 -2px 10px rgba(0,0,0,0.1); }
+        .nav-item { border: none; background: none; color: #666; font-size: 12px; cursor: pointer; text-align: center; }
+        .nav-item.active { color: var(--primary); font-weight: bold; }
+
+        /* ফন্ট সাইজ প্যানেল */
+        #fontPanel { display: none; position: fixed; bottom: 70px; right: 20px; background: white; padding: 10px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.2); flex-direction: column; gap: 10px; }
+        .f-btn { width: 40px; height: 40px; border-radius: 50%; border: 1px solid #ddd; background: white; font-size: 20px; }
+
+        .loader { display: none; text-align: center; margin-top: 50px; color: var(--primary); font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<header>
+    <button class="back-btn" id="backBtn" onclick="goBack()">&#8592;</button>
+    <h1 id="title">আল-কুরআন</h1>
+</header>
+
+<div id="main-container">
+    <div class="loader" id="loader">লোড হচ্ছে...</div>
+    <div id="surahList"></div>
+    <div id="ayahView" style="display:none;"></div>
+</div>
+
+<div id="fontPanel">
+    <button class="f-btn" onclick="changeSize(2)">+</button>
+    <button class="f-btn" onclick="changeSize(-2)">-</button>
+</div>
+
+<nav class="bottom-nav">
+    <button class="nav-item active" onclick="goBack()">🏠<br>হোম</button>
+    <button class="nav-item" onclick="toggleFontPanel()">Aa<br>ফন্ট</button>
+    <button class="nav-item" onclick="goToLastRead()">📖<br>সবশেষ</button>
+</nav>
+
+<script>
+    let currentFontSize = 28;
+    let allSurahs = [];
+
+    window.onload = loadSurahs;
+
+    async function loadSurahs() {
+        showLoader(true);
+        try {
+            const res = await fetch('https://api.alquran.cloud/v1/surah');
+            const data = await res.json();
+            allSurahs = data.data;
+            displaySurahs(allSurahs);
+        } catch (e) { alert("ইন্টারনেট সমস্যা!"); }
+        showLoader(false);
+    }
+
+    function displaySurahs(surahs) {
+        const list = document.getElementById('surahList');
+        list.innerHTML = surahs.map(s => `
+            <div class="surah-card" onclick="loadSurahDetail(${s.number}, '${s.englishName}')">
+                <div class="surah-num">${s.number}</div>
+                <div class="surah-info">
+                    <strong>${s.englishName}</strong><br>
+                    <small>${s.englishNameTranslation} | আয়াত: ${s.numberOfAyahs}</small>
+                </div>
+                <div class="surah-name-ar">${s.name}</div>
+            </div>
+        `).join('');
+    }
+
+    async function loadSurahDetail(id, name) {
+        showLoader(true);
+        localStorage.setItem('lastRead', id);
+        localStorage.setItem('lastName', name);
+        
+        try {
+            const [ar, bn, au] = await Promise.all([
+                fetch(`https://api.alquran.cloud/v1/surah/${id}`),
+                fetch(`https://api.alquran.cloud/v1/surah/${id}/bn.bengali`),
+                fetch(`https://api.alquran.cloud/v1/surah/${id}/ar.alafasy`)
+            ]);
+            
+            const arData = await ar.json();
+            const bnData = await bn.json();
+            const auData = await au.json();
+
+            document.getElementById('surahList').style.display = 'none';
+            const view = document.getElementById('ayahView');
+            view.style.display = 'block';
+            document.getElementById('backBtn').style.display = 'block';
+            document.getElementById('title').innerText = name;
+
+            let html = "";
+            const bismillahText = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ";
+
+            arData.data.ayahs.forEach((ayah, i) => {
+                let text = ayah.text;
+                // বিসমিল্লাহ আলাদা করা (সূরা ফাতিহা বাদে অন্য সূরার প্রথম আয়াত থেকে)
+                if (id !== 1 && i === 0 && text.includes(bismillahText)) {
+                    html += `<div class="bismillah">${bismillahText}</div>`;
+                    text = text.replace(bismillahText, "").trim();
+                }
+
+                html += `
+                    <div class="ayah-card">
+                        <div class="ayah-ar" style="font-size:${currentFontSize}px">${text}</div>
+                        <div class="ayah-bn">${bnData.data.ayahs[i].text}</div>
+                        <audio class="quran-audio" controls onplay="pauseOthers(this)">
+                            <source src="${auData.data.ayahs[i].audio}" type="audio/mpeg">
+                        </audio>
+                    </div>
+                `;
+            });
+            view.innerHTML = html;
+            window.scrollTo(0,0);
+        } catch (e) { alert("লোড করা যায়নি!"); }
+        showLoader(false);
+    }
+
+    // একটি অডিও চললে অন্যগুলো বন্ধ করা
+    function pauseOthers(current) {
+        document.querySelectorAll('.quran-audio').forEach(a => {
+            if (a !== current) { a.pause(); a.currentTime = 0; }
+        });
+    }
+
+    function goBack() {
+        document.getElementById('surahList').style.display = 'block';
+        document.getElementById('ayahView').style.display = 'none';
+        document.getElementById('backBtn').style.display = 'none';
+        document.getElementById('title').innerText = 'আল-কুরআন';
+        document.getElementById('fontPanel').style.display = 'none';
+    }
+
+    function changeSize(n) {
+        currentFontSize += n;
+        document.querySelectorAll('.ayah-ar').forEach(el => el.style.fontSize = currentFontSize + 'px');
+    }
+
+    function toggleFontPanel() {
+        const p = document.getElementById('fontPanel');
+        p.style.display = p.style.display === 'flex' ? 'none' : 'flex';
+    }
+
+    function showLoader(s) { document.getElementById('loader').style.display = s ? 'block' : 'none'; }
+
+    function goToLastRead() {
+        const id = localStorage.getItem('lastRead');
+        const name = localStorage.getItem('lastName');
+        if(id) loadSurahDetail(id, name);
+        else alert("কিছুই পড়া হয়নি!");
+    }
+</script>
+</body>
+</html>
